@@ -27,6 +27,10 @@ export default function Patcher({ seed, canVerify }: { seed: string | null; canV
       setHunks(r.hunks); setFindings(r.findings); setPatched(r.patched);
       setSelected(Object.fromEntries(r.hunks.map((h) => [h.id, true])));
       if (r.hunks.length === 0) setError("No fixable vulnerabilities found.");
+      else if (canVerify) {
+        const v = await api.verify(code, r.hunks);
+        setPatched(v.patched ?? r.patched); setValid(v.valid); setError(v.error ?? "");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "request failed"); }
     finally { setBusy(false); }
   }
@@ -42,6 +46,7 @@ export default function Patcher({ seed, canVerify }: { seed: string | null; canV
   }
 
   function exportFile() {
+    if (valid !== true) return;
     const url = URL.createObjectURL(new Blob([patched], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url; a.download = "patched.go"; a.click();
@@ -75,7 +80,7 @@ export default function Patcher({ seed, canVerify }: { seed: string | null; canV
           {valid === true && <p className="ok">Valid patch — no vulnerabilities remain.</p>}
           {valid === false && <p className="error">Invalid combination — vulnerabilities remain.</p>}
           <DiffView original={code} patched={patched} />
-          <div className="row"><button className="ghost" onClick={exportFile}>Export patched file</button></div>
+          <div className="row"><button className="ghost" onClick={exportFile} disabled={valid !== true}>Export patched file</button></div>
         </div>
       )}
     </section>
